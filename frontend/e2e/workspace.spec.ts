@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import type { Run } from "../src/services/api";
+import { difference, formatMeasurement } from "../src/services/measurements";
 
 async function logIn(page: Page, username: string, password: string) {
   await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
@@ -47,7 +49,8 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await page.getByLabel("معامل عقوبة تجاوز الميزانية").fill("2");
   const response = page.waitForResponse((response) => response.url().endsWith("/generate") && response.request().method() === "POST");
   await page.getByRole("button", { name: "توليد البدائل" }).click();
-  expect((await (await response).json()).result.settings.budget_penalty_factor).toBe("2");
+  const data = await (await response).json() as Run;
+  expect(data.result.settings.budget_penalty_factor).toBe("2");
   await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible({ timeout: 48_000 });
   const run = page.url();
   await expect(page.getByText("تجاوز الميزانية", { exact: true }).first()).toBeVisible();
@@ -55,6 +58,40 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await page.getByRole("checkbox", { name: "اختيار البديل 2 للمقارنة" }).check();
   await page.getByRole("link", { name: /مقارنة.+بدائل/ }).click();
   await expect(page.getByRole("heading", { name: "مقارنة البدائل" })).toBeVisible();
+  const comparison = page.getByRole("region", { name: "المقارنة البصرية" });
+  const referencePlan = comparison.getByRole("img", { name: "مخطط المرجع للطابق الأرضي" });
+  const candidatePlan = comparison.getByRole("img", { name: "مخطط المقارَن للطابق الأرضي" });
+  await expect(referencePlan).toBeVisible();
+  const referenceBox = await referencePlan.boundingBox();
+  const candidateBox = await candidatePlan.boundingBox();
+  expect(referenceBox!.width).toBeCloseTo(candidateBox!.width);
+  expect(referenceBox!.y).toBeCloseTo(candidateBox!.y);
+  expect(referenceBox!.x).not.toBe(candidateBox!.x);
+  await expect(candidatePlan).toHaveAttribute("viewBox", (await referencePlan.getAttribute("viewBox"))!);
+  const view = await referencePlan.getAttribute("viewBox");
+  await comparison.getByRole("button", { name: "تكبير المخطط" }).click();
+  expect(await referencePlan.getAttribute("viewBox")).not.toBe(view);
+  await expect(candidatePlan).toHaveAttribute("viewBox", (await referencePlan.getAttribute("viewBox"))!);
+  await comparison.getByRole("combobox", { name: "الطابق المشترك" }).selectOption("1");
+  const upstairsReference = comparison.getByRole("img", { name: "مخطط المرجع للطابق الأول" });
+  const upstairsCandidate = comparison.getByRole("img", { name: "مخطط المقارَن للطابق الأول" });
+  await expect(upstairsReference).toBeVisible();
+  await upstairsCandidate.press("ArrowRight");
+  await expect(upstairsReference).toHaveAttribute("viewBox", (await upstairsCandidate.getAttribute("viewBox"))!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const [first, second] = data.result.alternatives;
+  const estimated = Number(second.evaluation.estimated_cost.value) - Number(first.evaluation.estimated_cost.value);
+  const [forward, reversed] = await page.evaluate((value) => {
+    const format = new Intl.NumberFormat("ar", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+    return [format.format(value), format.format(-value)];
+  }, estimated);
+  const costDelta = comparison.locator(".comparison-deltas > div").filter({ hasText: "فرق تكلفة المبنى" });
+  await expect(costDelta.locator("dd")).toContainText(forward);
+  await comparison.getByRole("button", { name: "تبديل المرجع والمقارَن" }).click();
+  await expect(costDelta.locator("dd")).toContainText(reversed);
+  await expect(comparison.getByText("نقطة مئوية", { exact: false })).toBeVisible();
   await expect(page.getByRole("table").getByRole("rowheader", { name: "التكلفة التقديرية" })).toBeVisible();
   await page.getByRole("table").getByRole("link").first().click();
   const diagram = page.getByRole("img", { name: "مخطط الطابق الأرضي" });
@@ -86,6 +123,14 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible();
   await page.getByRole("button", { name: "تسجيل الخروج" }).click();
   await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
+});
+
+test("differences preserve small changes between large decimal amounts", () => {
+  expect(difference("10000000000000000001.15", "10000000000000000000.9")).toBe("0.25");
+  expect(difference("5E-3", "0.015")).toBe("-0.010");
+  expect(difference("5E+2", "500")).toBe("0");
+  expect(formatMeasurement("10000000000000000000.15", 2))
+    .not.toBe(formatMeasurement("10000000000000000000", 2));
 });
 
 test("an administrator can create, rename and deactivate a user", async ({ page }) => {

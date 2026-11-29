@@ -53,7 +53,7 @@ export type Run = RunSummary & {
     issue: { code: string; message: string } | null;
     pareto_front_size: number;
     geometry_settings: { seed: number };
-    settings: { budget_mode: "soft" | "hard" };
+    settings: { budget_mode: "soft" | "hard"; budget_penalty_factor: string };
     ranking: { ranked: { alternative_id: string; position: number }[] } | null;
   };
 };

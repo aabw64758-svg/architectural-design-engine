@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FloorPlan } from "../components/FloorPlan";
+import { ComparisonPlans } from "../components/ComparisonPlans";
 import { ErrorNotice, Heading, Load, projectLink, runLink, useResource } from "../components/common";
 import { message, metricLabels, number, type Evaluation, type Metric, type MetricName, type Report, type RequestApi, type Run, type SavedAlternative } from "../services/api";
 
@@ -88,9 +89,12 @@ export function Comparison({ request, project, runId, ids }: { request: RequestA
     <Load {...query}>{(run) => {
       const selected = orderedAlternatives(run).flatMap((alternative, index) => {
         const id = run.alternative_ids[alternative.alternative_id];
-        return ids.includes(id) ? [{ id, label: number(index + 1), evaluation: alternative.evaluation }] : [];
+        return ids.includes(id) ? [{ ...alternative, id, label: number(index + 1) }] : [];
       });
-      return selected.length < 2 ? <p className="panel">اختر بديلين على الأقل من الدفعة نفسها.</p> :
+      const [first, second, ...others] = selected;
+      if (!first || !second) return <p className="panel">اختر بديلين على الأقل من الدفعة نفسها.</p>;
+      return <div className="stack">
+        <ComparisonPlans key={run.id} rows={[first, second, ...others]} />
         <div className="panel table-scroll"><table>
           <caption>النتائج ومحاور التقييم</caption>
           <thead><tr><th>المؤشر</th>{selected.map((row) => <th key={row.id}><a href={`#/alternatives/${row.id}`}>البديل {row.label}</a></th>)}</tr></thead>
@@ -99,7 +103,8 @@ export function Comparison({ request, project, runId, ids }: { request: RequestA
             {selected.map((row) => <td key={row.id} title={row.evaluation[metric].note}>{metricValue(row.evaluation[metric])}</td>)}
           </tr>)}
           <tr><th>تجاوز الميزانية</th>{selected.map((row) => <td key={row.id}><Budget evaluation={row.evaluation} /></td>)}</tr></tbody>
-        </table></div>;
+        </table></div>
+      </div>;
     }}</Load>
   </>;
 }

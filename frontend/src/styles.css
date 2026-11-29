@@ -279,3 +279,44 @@ thead { background: #eef4ee; }
   .fields.compact { grid-template-columns: 1fr; }
   .plan-toolbar { align-items: start; }
 }
+
+.comparison-toolbar {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: #f1f6ef;
+}
+.comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+.comparison-plot {
+  margin: 0;
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #f8faf4;
+}
+.comparison-plot .floor-svg { height: clamp(14rem, 35vw, 27rem); }
+.comparison-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+.comparison-values > div {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  background: #eef4ed;
+  border-radius: 0.35rem;
+}
+.comparison-values dt { font-size: 0.9rem; }
+.comparison-values dd { margin-block-start: 0.15rem; color: var(--ink); overflow-wrap: anywhere; }
+.comparison-deltas-heading { margin: 0; font-size: 1.1rem; }
+.comparison-deltas > div { background: #f5eee5; }
+
+@media (max-width: 50rem) {
+  .comparison-grid { grid-template-columns: 1fr; }
+}

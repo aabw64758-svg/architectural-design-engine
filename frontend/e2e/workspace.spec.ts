@@ -125,6 +125,64 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
 });
 
+test("the residential example generates plans and explains an infeasible budget cap", async ({ page }) => {
+  test.setTimeout(95_000);
+  const username = `e2e.demo.${randomUUID().slice(0, 8)}`;
+  const password = `test-${randomUUID()}`;
+  await page.goto("/#/register");
+  await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
+  await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
+  await page.getByLabel("تأكيد كلمة المرور").fill(password);
+  await page.getByRole("button", { name: "إنشاء حساب", exact: true }).click();
+  await page.getByRole("link", { name: "الانتقال إلى تسجيل الدخول" }).click();
+  await logIn(page, username, password);
+
+  await page.getByRole("link", { name: /مشروع جديد/ }).click();
+  const projectName = page.getByLabel("اسم المشروع");
+  const loadExample = page.getByRole("button", { name: "تحميل مثال سكني" });
+  await projectName.fill("مدخلات لم تُحفظ");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await loadExample.click();
+  await expect(projectName).toHaveValue("مدخلات لم تُحفظ");
+  page.once("dialog", (dialog) => dialog.accept());
+  await loadExample.click();
+  await expect(projectName).toHaveValue("فيلا تعليمية");
+  await expect(page.getByLabel("عرض الأرض (م)")).toHaveValue("18");
+  await expect(page.getByLabel("عمق الأرض (م)")).toHaveValue("22");
+  await expect(page.getByLabel("عدد الطوابق")).toHaveValue("3");
+  await expect(page.getByLabel("الواجهة الرئيسية")).toHaveValue("east");
+  await expect(page.getByLabel("نوع الغرفة", { exact: true })).toHaveCount(5);
+
+  await page.getByRole("button", { name: "حفظ المتطلبات" }).click();
+  await expect(page.getByLabel(/تكلفة المتر المربع/)).toHaveValue("95000");
+  await expect(page.getByLabel("مصدر معامل التكلفة")).toHaveValue("معامل تجريبي للمثال السكني");
+  await page.getByRole("button", { name: "توليد البدائل" }).click();
+  await expect(page.getByRole("link", { name: "عرض المخطط" }).first()).toBeVisible({ timeout: 48_000 });
+
+  await page.getByRole("link", { name: "متطلبات المشروع", exact: true }).click();
+  await page.getByLabel("الميزانية المستهدفة").fill("1");
+  await page.getByRole("button", { name: "حفظ المتطلبات" }).click();
+  await expect(page.getByText("تم حفظ متطلبات المشروع.")).toBeVisible();
+  await page.getByLabel("سياسة الميزانية").selectOption("hard");
+  const response = page.waitForResponse((result) => result.url().endsWith("/generate") && result.request().method() === "POST",
+    { timeout: 48_000 });
+  await page.getByRole("button", { name: "توليد البدائل" }).click();
+  const run = await (await response).json() as Run;
+  expect(run.result.geometry_settings.requested).toBe(5);
+  expect(run.alternative_count).toBe(0);
+  expect(run.result.issue?.code).toBe("no_feasible_alternatives");
+  expect(run.result.hard_rejections).toBeGreaterThan(0);
+
+  const counts = await page.evaluate(() => [5, 0].map((value) => new Intl.NumberFormat("ar").format(value)));
+  await expect(page.getByText(`المطلوب ${counts[0]} · المحفوظ ${counts[1]}`, { exact: true })).toBeVisible();
+  const feedback = page.getByRole("region", { name: "نتيجة البحث عن البدائل" });
+  await expect(feedback).toContainText(run.result.issue!.message);
+  await expect(feedback).toContainText("كان سقف الميزانية الإلزامي مفعّلًا");
+  await expect(feedback).toContainText("رُفضت بسبب قيود إلزامية");
+  await feedback.getByRole("link", { name: "مراجعة المتطلبات وإعدادات التوليد" }).click();
+  await expect(page.getByLabel("الميزانية المستهدفة")).toHaveValue("1");
+});
+
 test("differences preserve small changes between large decimal amounts", () => {
   expect(difference("10000000000000000001.15", "10000000000000000000.9")).toBe("0.25");
   expect(difference("5E-3", "0.015")).toBe("-0.010");

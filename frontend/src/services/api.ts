@@ -52,7 +52,10 @@ export type Run = RunSummary & {
     alternatives: Alternative[];
     issue: { code: string; message: string } | null;
     pareto_front_size: number;
-    geometry_settings: { seed: number };
+    evaluations: number;
+    placement_rejections: number;
+    hard_rejections: number;
+    geometry_settings: { seed: number; requested: number };
     settings: { budget_mode: "soft" | "hard"; budget_penalty_factor: string };
     ranking: { ranked: { alternative_id: string; position: number }[] } | null;
   };

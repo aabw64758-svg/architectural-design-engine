@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ErrorNotice, Heading, Load, projectLink, runLink, useResource } from "../components/common";
+import { residentialExample } from "../data/residentialExample";
 import { message, number, type Project, type RequestApi, type Requirements, type Room, type Run, type RunSummary } from "../services/api";
 
 export function Projects({ request }: { request: RequestApi }) {
@@ -26,6 +27,7 @@ export function Pagination({ page, setPage, hasNext }: { page: number; setPage: 
 }
 
 const blankRoom: Room = { room_type: "", count: 1, min_area_m2: "", target_area_m2: "", floor: null };
+const exampleKey = (id: string) => `ade.residential-example.${id}`;
 const floorNames = ["الأرضي", "الأول", "الثاني"];
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -37,8 +39,16 @@ export function ProjectPage({ request, id }: { request: RequestApi; id: string }
 }
 
 export function ProjectEditor({ request, initial }: { request: RequestApi; initial?: Project }) {
+  const [example, setExample] = useState(false);
+  return <ProjectForm key={String(example)} request={request} initial={initial} example={example}
+    loadExample={initial ? undefined : () => setExample(true)} />;
+}
+
+function ProjectForm({ request, initial, example, loadExample }: {
+  request: RequestApi; initial?: Project; example: boolean; loadExample?: () => void;
+}) {
   const [saved, setSaved] = useState(initial);
-  const original = initial?.requirements;
+  const original = example ? residentialExample.requirements : initial?.requirements;
   const [floorCount, setFloorCount] = useState(original?.floor_count ?? 1);
   const [width, setWidth] = useState(original?.site.width ?? "");
   const [depth, setDepth] = useState(original?.site.depth ?? "");
@@ -76,6 +86,7 @@ export function ProjectEditor({ request, initial }: { request: RequestApi; initi
         method: saved ? "PATCH" : "POST", body: saved ? { ...body, expected_version: saved.version } : body,
       });
       if (!saved) {
+        if (example && !draft) sessionStorage.setItem(exampleKey(project.id), "1");
         if (window.location.hash === startedOn) window.location.hash = projectLink(project.id);
         return;
       }
@@ -93,7 +104,13 @@ export function ProjectEditor({ request, initial }: { request: RequestApi; initi
         void save(event, submitter?.value === "draft");
       }} onChange={() => { setDirty(true); setNote(""); }}>
         <h2>متطلبات المشروع</h2>
-        <label>اسم المشروع<input name="name" defaultValue={initial?.name} required maxLength={120} /></label>
+        {loadExample && !example && <div>
+          <button className="secondary" type="button" disabled={saving} onClick={() => {
+            if (!dirty || window.confirm("هل تريد استبدال المدخلات الحالية ببيانات المثال السكني؟")) loadExample();
+          }}>تحميل مثال سكني</button>
+        </div>}
+        {example && <p role="status" className="notice">حُمّل مثال فيلا من ثلاثة طوابق. يمكنك تعديل البيانات قبل الحفظ.</p>}
+        <label>اسم المشروع<input name="name" defaultValue={example ? residentialExample.name : initial?.name} required maxLength={120} /></label>
         <fieldset><legend>الأرض والمبنى</legend>
           <div className="fields">
             <label>عرض الأرض (م)<input name="width" type="number" min="0.001" step="0.001" required value={width} onChange={(e) => setWidth(e.target.value)} /></label>
@@ -148,6 +165,8 @@ function Generate({ request, project, dirty }: { request: RequestApi; project: P
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const currency = project.requirements!.budget.currency;
+  const useExampleRate = currency === residentialExample.requirements.budget.currency &&
+    sessionStorage.getItem(exampleKey(project.id)) === "1";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     const startedOn = window.location.hash;
@@ -173,8 +192,9 @@ function Generate({ request, project, dirty }: { request: RequestApi; project: P
   }
   return <form className="panel stack" onSubmit={submit}>
     <h2>توليد بدائل</h2>
-    <label>تكلفة المتر المربع ({currency})<input type="number" name="rate" min="0.000001" step="any" required /></label>
-    <label>مصدر معامل التكلفة<input name="source" required maxLength={250} /></label>
+    {useExampleRate && <p className="muted">معامل التكلفة مُعبّأ بقيمة تجريبية للتدريب. يمكنك تغييره وإدخال مصدره.</p>}
+    <label>تكلفة المتر المربع ({currency})<input type="number" name="rate" min="0.000001" step="any" required defaultValue={useExampleRate ? residentialExample.costRate : ""} key={currency} /></label>
+    <label>مصدر معامل التكلفة<input name="source" required maxLength={250} defaultValue={useExampleRate ? residentialExample.costSource : ""} key={currency} /></label>
     <div className="fields compact">
       <label>عدد البدائل<select name="requested" defaultValue="5">{[5, 6, 7, 8, 9, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
       <label>بذرة التوليد<input name="seed" type="number" min="0" max="9007199254740991" step="1" required defaultValue={187} /></label>

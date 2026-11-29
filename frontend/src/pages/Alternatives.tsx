@@ -41,15 +41,27 @@ function orderedAlternatives(run: Run) {
 function RunResults({ run }: { run: Run }) {
   const [selected, setSelected] = useState<string[]>([]);
   const rows = orderedAlternatives(run);
+  const { geometry_settings: { requested }, settings: { budget_mode }, issue,
+    evaluations, placement_rejections, hard_rejections } = run.result;
+  const shortfall = run.alternative_count < requested;
   const compare = `${runLink(run.project_id, run.id)}/compare/${selected.join(",")}`;
   return <>
     <Heading title="البدائل المولّدة"><a href={projectLink(run.project_id)}>متطلبات المشروع</a></Heading>
     <div className="results-bar panel">
-      <div><strong>{number(run.alternative_count)} بدائل محفوظة</strong><p className="muted">إصدار المشروع {number(run.project_version)} · جبهة Pareto تضم {number(run.result.pareto_front_size)} مخططًا</p></div>
-      {selected.length >= 2 ? <a className="button" href={compare}>مقارنة {number(selected.length)} بدائل</a> : <button disabled>اختر بديلين للمقارنة</button>}
+      <div><strong>المطلوب {number(requested)} · المحفوظ {number(run.alternative_count)}</strong><p className="muted">إصدار المشروع {number(run.project_version)} · جبهة Pareto تضم {number(run.result.pareto_front_size)} مخططًا</p></div>
+      {selected.length >= 2 ? <a className="button" href={compare}>مقارنة {number(selected.length)} بدائل</a> : rows.length >= 2 && <button disabled>اختر بديلين للمقارنة</button>}
     </div>
-    {run.result.issue && <p className="notice" role="status">{run.result.issue.message}</p>}
-    {rows.length === 0 && <p className="panel">لا توجد بدائل في هذه الدفعة.</p>}
+    {(issue || shortfall) && <section className="panel stack generation-feedback" aria-labelledby="generation-feedback-title">
+      <h2 id="generation-feedback-title">نتيجة البحث عن البدائل</h2>
+      <p>{issue?.message ?? "لم يسجّل المحرك سببًا تفصيليًا لنقص عدد البدائل في هذه الدفعة."}</p>
+      {budget_mode === "hard" && <p>كان سقف الميزانية الإلزامي مفعّلًا لهذه الدفعة.</p>}
+      {evaluations > 0 && <dl className="metrics">
+        <div><dt>محاولات البحث</dt><dd>{number(evaluations)}</dd></div>
+        <div><dt>رُفضت لتعذّر توزيع الفراغات</dt><dd>{number(placement_rejections)}</dd></div>
+        <div><dt>رُفضت بسبب قيود إلزامية</dt><dd>{number(hard_rejections)}</dd></div>
+      </dl>}
+      {shortfall && <div><a className="button secondary" href={projectLink(run.project_id)}>مراجعة المتطلبات وإعدادات التوليد</a></div>}
+    </section>}
     <section className="cards result-cards">
       {rows.map((alternative, index) => {
         const id = run.alternative_ids[alternative.alternative_id];
@@ -157,6 +169,6 @@ function ReportFiles({ request, id }: { request: RequestApi; id: string }) {
       </li>)}</ul> : <p className="muted">لا توجد تقارير محفوظة لهذا البديل.</p>}
     </>}</Load>
     <ErrorNotice error={error} />
-    <div><button type="button" disabled={Boolean(busy)} onClick={() => void create()}>{busy === "create" ? "جارٍ إنشاء التقرير…" : "إنشاء تقرير PDF"}</button></div>
+    <div><button type="button" disabled={Boolean(busy) || query.resource.state === "loading"} onClick={() => void create()}>{busy === "create" ? "جارٍ إنشاء التقرير…" : "إنشاء تقرير PDF"}</button></div>
   </div>;
 }

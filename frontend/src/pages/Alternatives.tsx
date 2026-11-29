@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FloorPlan } from "../components/FloorPlan";
-import { Heading, Load, projectLink, runLink, useResource } from "../components/common";
-import { metricLabels, number, type Evaluation, type Metric, type MetricName, type RequestApi, type Run, type SavedAlternative } from "../services/api";
+import { ErrorNotice, Heading, Load, projectLink, runLink, useResource } from "../components/common";
+import { message, metricLabels, number, type Evaluation, type Metric, type MetricName, type Report, type RequestApi, type Run, type SavedAlternative } from "../services/api";
 
 const metrics = Object.keys(metricLabels) as MetricName[];
 const units: Record<string, string> = { m: "م", m2: "م²", ratio: "نسبة", violations: "مخالفة", floors: "طوابق", rooms: "غرف" };
@@ -109,8 +109,49 @@ export function ReportPage({ request, id }: { request: RequestApi; id: string })
   return <Load {...query}>{(alt) => <>
     <Heading title="ملخص البديل"><a href={`#/alternatives/${alt.id}`}>العودة إلى المخطط</a></Heading>
     <section className="panel stack"><MetricList evaluation={alt.evaluation} /><Budget evaluation={alt.evaluation} />
-      <p className="notice">يتاح إنشاء تقرير PDF عند اكتمال خدمة التقارير في المرحلة السابعة.</p>
+      <ReportFiles request={request} id={id} />
       <p>هذا المخطط ناتج عن نظام توليد معماري ذكي، ويُعد تصورًا أوليًا لأغراض الدراسة والمقارنة، ولا يمثل اعتمادًا هندسيًا نهائيًا أو مخططًا صالحًا للتنفيذ قبل مراجعته واعتماده من المهندس المختص.</p>
     </section>
   </>}</Load>;
+}
+
+
+function ReportFiles({ request, id }: { request: RequestApi; id: string }) {
+  const query = useResource<Report[]>(request, `/alternatives/${id}/reports`);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function create() {
+    setBusy("create"); setError("");
+    try {
+      await request(`/alternatives/${id}/reports`, { method: "POST" });
+      query.refresh();
+    } catch (failure) { setError(message(failure)); }
+    finally { setBusy(""); }
+  }
+  async function download(report: Report) {
+    setBusy(report.id); setError("");
+    try {
+      const pdf = await request<Blob>(`/reports/${report.id}/download`, { response: "blob" });
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `architectural-report-${report.id}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
+    } catch (failure) { setError(message(failure)); }
+    finally { setBusy(""); }
+  }
+  return <div className="stack">
+    <h2>تقارير PDF</h2>
+    <Load {...query}>{(reports) => <>
+      {reports.length ? <ul className="list">{reports.map((report) => <li key={report.id}>
+        <div className="row-title">
+          <span>القالب {report.template_version} · {new Date(report.created_at).toLocaleString("ar")}</span>
+          <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => void download(report)}>{busy === report.id ? "جارٍ التنزيل…" : "تنزيل PDF"}</button>
+        </div>
+      </li>)}</ul> : <p className="muted">لا توجد تقارير محفوظة لهذا البديل.</p>}
+    </>}</Load>
+    <ErrorNotice error={error} />
+    <div><button type="button" disabled={Boolean(busy)} onClick={() => void create()}>{busy === "create" ? "جارٍ إنشاء التقرير…" : "إنشاء تقرير PDF"}</button></div>
+  </div>;
 }

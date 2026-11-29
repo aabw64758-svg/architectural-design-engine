@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ErrorNotice, Heading, Load, useResource } from "../components/common";
 import { message, type Account, type RequestApi } from "../services/api";
 import { Pagination } from "./Projects";
+import { RuleCatalog } from "./RuleCatalog";
 
 export function Admin({ request }: { request: RequestApi }) {
   const [page, setPage] = useState(0);
@@ -48,7 +49,7 @@ export function Admin({ request }: { request: RequestApi }) {
         </li>)}</ul> : <p>لا توجد حسابات في هذه الصفحة.</p>}
         <Pagination page={page} setPage={setPage} hasNext={accounts.length === 20} />
       </>}</Load></section>
-      <p className="notice">تتاح إدارة القواعد وإصداراتها عند اكتمال خدمات المرحلة السابعة.</p>
+      <RuleCatalog request={request} />
     </div>
   </>;
 }

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تقرير بديل معماري — {{ source.project_name }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 15mm 16mm;
+    @bottom-center { content: counter(page) " / " counter(pages); color: #41655c; font-size: 9pt; direction: ltr; }
+  }
+  body { color: #183b3a; font: 9.5pt/1.55 "Noto Sans Arabic", "DejaVu Sans", sans-serif; }
+  header { background: #17473f; color: #fff; padding: 6mm; border-bottom: 1.1mm solid #8abc9f; }
+  h1 { font-size: 17pt; margin: 0; }
+  h2 { margin: 5mm 0 2mm; font-size: 12pt; border-bottom: 0.3mm solid #9fbab1; }
+  h3 { margin: 2mm 0; font-size: 10.5pt; }
+  p { margin: 1.5mm 0; overflow-wrap: anywhere; }
+  ul { padding-inline-start: 6mm; margin: 2mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0; }
+  td, th { border: 0.2mm solid #c1d1c8; padding: 1.2mm 2mm; text-align: right; overflow-wrap: anywhere; }
+  thead { background: #e8f1eb; }
+  tr, h2, h3 { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  bdi { unicode-bidi: isolate; }
+  .small { font-size: 8pt; }
+  .notice { padding: 2.5mm 3mm; background: #f8ebe0; border-right: 1mm solid #b05d39; margin: 3mm 0; break-inside: avoid; }
+  .drawing { text-align: center; margin: 3mm 0; break-inside: avoid; }
+  svg { width: 100%; height: auto; max-height: 85mm; }
+  .floor { break-before: page; }
+</style>
+</head>
+<body>
+<header>
+  <h1>تقرير بديل معماري</h1>
+  <p>{{ source.project_name }} · إصدار المشروع {{ source.project_version }}</p>
+  <p class="small"><bdi dir="ltr">{{ created_at }}</bdi> · <bdi dir="ltr">{{ alternative.id }}</bdi></p>
+</header>
+<p class="notice">{{ disclaimer }}</p>
+{% if not source.name_from_snapshot %}<p class="small">اسم المشروع مأخوذ وقت إنشاء التقرير. المتطلبات أدناه مأخوذة من دفعة التوليد المحفوظة.</p>{% endif %}
+
+<h2>الأرض ومتطلبات المبنى</h2>
+<p>{{ "فيلا" if requirements.building_type == "villa" else "منزل مستقل" }} · الطوابق {{ requirements.floor_count }} · الواجهة {{ facades.get(requirements.site.main_facade, "غير محددة") }}</p>
+<p>العرض <bdi>{{ display(requirements.site.width, 3) }}</bdi> م · العمق <bdi>{{ display(requirements.site.depth, 3) }}</bdi> م · مساحة الأرض <bdi>{{ display(requirements.site.area_m2, 3) }}</bdi> م²</p>
+<p>الميزانية المستهدفة <bdi>{{ display(requirements.budget.amount) }} {{ requirements.budget.currency }}</bdi>{% if seed is not none %} · بذرة التوليد <bdi>{{ seed }}</bdi>{% endif %}</p>
+<table>
+  <thead><tr><th>نوع الغرفة</th><th>العدد</th><th>الدنيا م²</th><th>المطلوبة م²</th><th>الطابق المطلوب</th></tr></thead>
+  <tbody>
+  {% for room in requirements.rooms %}
+    <tr><td>{{ room.room_type }}</td><td>{{ room.count }}</td><td>{{ display(room.min_area_m2, 3) }}</td><td>{{ display(room.target_area_m2, 3) }}</td><td>{{ floors.get(room.floor, "توزيع حر") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if requirements.min_room_counts %}
+<p>حدود الأعداد {% for entry in requirements.min_room_counts %}{{ entry.room_type }} ({{ entry.min_count }}){% if not loop.last %}، {% endif %}{% endfor %}</p>
+{% endif %}
+
+<h2>نتائج التقييم</h2>
+<p>حالة التحقق القانوني اليمني {{ "غير مُقيَّم" if alternative.evaluation.assessment.legal_status == "not_evaluated" else alternative.evaluation.assessment.legal_status }}</p>
+<table>
+  <thead><tr><th>المؤشر</th><th>القيمة</th><th>أساس التقييم</th></tr></thead>
+  <tbody>{% for label, value, note in metrics %}<tr><td>{{ label }}</td><td><bdi>{{ value }}</bdi></td><td>{{ note }}</td></tr>{% endfor %}</tbody>
+</table>
+{% if rate %}<p>معامل التكلفة <bdi>{{ display(rate.amount_per_m2, 6) }} {{ rate.currency }}</bdi> لكل م². المصدر {{ rate.source }}.</p>{% endif %}
+{% if alternative.evaluation.budget %}
+<p>تجاوز الميزانية <bdi>{{ display(alternative.evaluation.budget.overrun_amount) }} {{ alternative.evaluation.budget.currency }}</bdi> · النسبة <bdi>{{ display(alternative.evaluation.budget.overrun_percent) }}٪</bdi> · عقوبة التحسين <bdi>{{ display(alternative.evaluation.budget.penalty, 6) }}</bdi>.</p>
+{% endif %}
+
+<h2>نقاط القوة والقيود</h2>
+{% if strengths %}<ul>{% for item in strengths %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+<h3>ملاحظات المراجعة</h3>
+<ul>{% for item in limitations %}<li>{{ item }}</li>{% endfor %}</ul>
+
+<h2>نتائج فحص القيود</h2>
+<table>
+  <thead><tr><th>القيد والإصدار</th><th>النتيجة</th><th>القيمة والحد</th><th>السبب</th></tr></thead>
+  <tbody>{% for check in alternative.evaluation.assessment.checks %}
+  <tr><td>{{ check.rule.name }} · {{ check.rule.version }}</td><td>{{ status[check.status] }}</td>
+    <td><bdi>{{ display(check.measured) }} / {{ display(check.required) }}</bdi> {{ units.get(check.unit, check.unit or "") }}</td><td>{{ check.reason }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+
+{% for floor in alternative.plan.floors %}
+<section class="floor">
+  <h2>مخطط الطابق {{ floors[floor.level] }}</h2>
+  <div class="drawing">{{ drawings[loop.index0] }}</div>
+  <p class="small">الأخضر للنوافذ والنحاسي للمدخل. تتطابق الأرقام الظاهرة مع الفهرس أدناه.</p>
+  <table>
+    <thead><tr><th>الرقم</th><th>الفراغ</th><th>الأبعاد (م)</th><th>المساحة (م²)</th></tr></thead>
+    <tbody>{% for space in floor.spaces %}
+      <tr><td>{{ loop.index }}</td><td>{{ space.room_type or spaces[space.kind] }}</td><td><bdi>{{ display(space.bounds.width, 3) }} × {{ display(space.bounds.depth, 3) }}</bdi></td><td><bdi>{{ display(space.bounds.area_m2, 3) }}</bdi></td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% endfor %}
+</body>
+</html>

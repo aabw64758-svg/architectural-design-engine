@@ -18,6 +18,7 @@ class GenerationRun(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     project_version: Mapped[int]
+    project_name: Mapped[str | None] = mapped_column(String(120))
     request_key: Mapped[str] = mapped_column(String(64))
     requirements: Mapped[dict[str, Any]] = mapped_column(JSONB)
     summary: Mapped[dict[str, Any]] = mapped_column(JSONB)

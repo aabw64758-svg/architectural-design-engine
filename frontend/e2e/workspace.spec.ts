@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function logIn(page: Page, username: string, password: string) {
@@ -73,6 +74,14 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole("link", { name: "التقرير", exact: true }).click();
   await expect(page.getByRole("heading", { name: "ملخص البديل" })).toBeVisible();
+  await page.getByRole("button", { name: "إنشاء تقرير PDF" }).click();
+  const pdfButton = page.getByRole("button", { name: "تنزيل PDF" });
+  await expect(pdfButton).toBeVisible({ timeout: 15_000 });
+  const downloadEvent = page.waitForEvent("download");
+  await pdfButton.click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  expect((await readFile((await download.path())!)).subarray(0, 5).toString()).toBe("%PDF-");
   await page.goto(run);
   await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible();
   await page.getByRole("button", { name: "تسجيل الخروج" }).click();
@@ -98,4 +107,23 @@ test("an administrator can create, rename and deactivate a user", async ({ page 
   const updated = page.getByRole("listitem").filter({ has: updatedField });
   await updated.getByRole("button", { name: "تعطيل الحساب" }).click();
   await expect(updated).toContainText("معطّل");
+
+  const ruleId = `e2e.rule.${randomUUID().slice(0, 8)}`;
+  const ruleName = `ارتداد ${ruleId}`;
+  await page.getByLabel("معرّف القيد").fill(ruleId);
+  await page.getByLabel("اسم القيد", { exact: true }).fill(ruleName);
+  await page.getByLabel("وصف القيد").fill("قاعدة اختبار");
+  await page.getByLabel("الحد المطلوب").fill("0.4");
+  await page.getByLabel("تفعيل القيد للدفعات الجديدة").check();
+  await page.getByRole("button", { name: "حفظ القيد", exact: true }).click();
+  const rule = page.getByRole("listitem").filter({ has: page.getByText(ruleName, { exact: true }) });
+  await expect(rule).toContainText("نشط");
+  await rule.getByRole("button", { name: "تعديل القيد" }).click();
+  await page.getByLabel("الحد المطلوب").fill("0.6");
+  await page.getByRole("button", { name: "حفظ القيد", exact: true }).click();
+  await rule.getByRole("button", { name: "تعطيل القيد" }).click();
+  await expect(rule).toContainText("معطّل");
+  await rule.getByRole("button", { name: "عرض الإصدارات" }).click();
+  await expect(rule.getByText("نشط وقت الحفظ", { exact: false })).toHaveCount(2);
+  await expect(rule.getByText("معطّل وقت الحفظ", { exact: false })).toBeVisible();
 });

@@ -57,6 +57,17 @@ export type Run = RunSummary & {
     ranking: { ranked: { alternative_id: string; position: number }[] } | null;
   };
 };
+export type Report = {
+  id: string; alternative_id: string; template_version: string; created_at: string; checksum: string; size: number;
+};
+export type CatalogRule = {
+  id: string; name: string; description: string; version: number; active: boolean;
+  category: "geometry" | "experimental" | "yemeni_legal";
+  severity: "hard" | "soft";
+  scope: { building_types: string[]; min_floors: number; max_floors: number };
+  params: { kind: string; [key: string]: string | number | null };
+  legal_source: string | null; article_reference: string | null; created_at: string;
+};
 export type SavedAlternative = Alternative & { id: string; project_id: string; generation_id: string };
 
 const fieldNames: Record<string, string> = {
@@ -72,7 +83,7 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: "GET" | "POST" | "PATCH"; body?: unknown; signal?: AbortSignal; token?: string };
+type Options = { method?: "GET" | "POST" | "PATCH" | "DELETE"; response?: "blob"; body?: unknown; signal?: AbortSignal; token?: string };
 export type RequestApi = <T>(path: string, options?: Omit<Options, "token">) => Promise<T>;
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
@@ -84,6 +95,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   if (response.status === 204) return undefined as T;
+  if (response.ok && options.response === "blob") return await response.blob() as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const issue = data?.errors?.[0] as { location?: (string | number)[]; message?: string } | undefined;

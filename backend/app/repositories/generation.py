@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.engine.optimization.models import OptimizationResult
-from app.models import AlternativeEvaluation, ArchitecturalAlternative, GenerationRun, Project
+from app.models import AlternativeEvaluation, ArchitecturalAlternative, ConstraintCheckResult, GenerationRun, Project
 from app.schemas.generation import AlternativeDetail, GenerationDetail, GenerationSummary
 
 
@@ -50,9 +50,11 @@ def list_runs(db: Session, project_id: UUID, offset: int, limit: int) -> list[Ge
 
 def add_run(
     db: Session, project_id: UUID, version: int, key: str, requirements: dict, result: OptimizationResult,
+    project_name: str,
 ) -> GenerationRun:
     run = GenerationRun(
         project_id=project_id, project_version=version, request_key=key, requirements=requirements,
+        project_name=project_name,
         summary=result.model_dump(mode="json", exclude={"alternatives"}, exclude_computed_fields=True),
         alternatives=[
             ArchitecturalAlternative(
@@ -67,6 +69,19 @@ def add_run(
     )
     db.add(run)
     return run
+
+
+def link_catalog_checks(
+    db: Session, run: GenerationRun, result: OptimizationResult, catalog_versions: set[tuple[str, int]],
+) -> None:
+    for saved, alternative in zip(run.alternatives, result.alternatives, strict=True):
+        for check in alternative.evaluation.assessment.checks:
+            key = (check.rule.id, check.rule.version)
+            if key in catalog_versions:
+                db.add(ConstraintCheckResult(
+                    alternative_id=saved.id, rule_id=key[0], rule_version=key[1],
+                    result=check.model_dump(mode="json", exclude={"rule"}),
+                ))
 
 
 def detail(run: GenerationRun) -> GenerationDetail:

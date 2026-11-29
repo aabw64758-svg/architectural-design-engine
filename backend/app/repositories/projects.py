@@ -17,5 +17,10 @@ def list_projects(db: Session, user_id: UUID, offset: int, limit: int) -> list[P
     return list(db.scalars(statement))
 
 
-def get_project(db: Session, user_id: UUID, project_id: UUID) -> Project | None:
-    return db.scalar(select(Project).where(Project.id == project_id, Project.user_id == user_id))
+def get_project(
+    db: Session, user_id: UUID, project_id: UUID, *, for_update: bool = False,
+) -> Project | None:
+    statement = select(Project).where(Project.id == project_id, Project.user_id == user_id)
+    if for_update:
+        statement = statement.with_for_update()
+    return db.scalar(statement)

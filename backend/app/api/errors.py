@@ -17,6 +17,7 @@ async def invalid_request(_: Request, error: RequestValidationError) -> JSONResp
         {
             "location": list(item["loc"][:1] if item["type"] == "extra_forbidden" else item["loc"]),
             "code": item["type"],
+            **({"message": item["msg"]} if item["type"].startswith("requirements_") else {}),
         }
         for item in error.errors()
     ]

@@ -7,9 +7,11 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from psycopg.sql import SQL, Identifier
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.bootstrap_admin import create_admin
+from app.auth.credentials import password_hasher
 from app.core.config import Settings
 from app.database.connection import build_engine
 from app.main import create_app
@@ -32,6 +34,19 @@ def migrated_settings() -> Iterator[Settings]:
             config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
             with test_engine.begin() as connection:
                 config.attributes["connection"] = connection
+                command.upgrade(config, "0001_accounts_and_projects")
+                legacy_id = uuid4()
+                connection.execute(
+                    text("""
+                        INSERT INTO users (id, username, password_hash, role_id)
+                        SELECT :id, 'legacy.owner', :password_hash, id FROM roles WHERE name = 'USER'
+                    """),
+                    {"id": legacy_id, "password_hash": password_hasher.hash("legacy-password")},
+                )
+                connection.execute(
+                    text("INSERT INTO projects (id, user_id, name) VALUES (:id, :owner, 'Legacy draft')"),
+                    {"id": uuid4(), "owner": legacy_id},
+                )
                 command.upgrade(config, "head")
                 command.upgrade(config, "head")
                 command.check(config)

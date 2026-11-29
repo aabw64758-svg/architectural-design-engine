@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title="Architectural Design Engine",
-        version="0.2.0",
+        version="0.2.1",
         lifespan=lifespan,
     )
     application.add_exception_handler(RequestValidationError, invalid_request)

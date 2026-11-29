@@ -4,6 +4,7 @@ from pydantic import BaseModel
 class ValidationIssue(BaseModel):
     location: list[str | int]
     code: str
+    message: str | None = None
 
 
 class ValidationErrorResponse(BaseModel):

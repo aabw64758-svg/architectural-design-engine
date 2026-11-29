@@ -4,7 +4,7 @@ AI-Based Generative Architectural Design Engine
 
 مشروع تخرج لتوليد مخططات معمارية أولية من بيانات الأرض ومتطلبات المستخدم، وفحصها وتقييمها ومقارنتها وتصدير تقارير عنها. الاعتماد النهائي من مسؤولية المهندس المختص.
 
-يتوفر أساس تشغيلي للمشروع في Phase 1. تعرض الواجهة العربية جاهزية FastAPI واتصاله بقاعدة PostgreSQL. تُنفّذ الحسابات والمشاريع والتوليد في المراحل التالية.
+تعرض واجهة React العربية جاهزية FastAPI واتصاله بقاعدة PostgreSQL. تضيف Phase 2 واجهات API للحسابات والجلسات وإدارة المستخدمين ومسودات المشاريع. تعتمد مدخلات الأرض والمبنى على اعتماد النطاق الهندسي.
 
 ## التشغيل المحلي
 
@@ -25,6 +25,7 @@ python -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 cd backend
+..\.venv\Scripts\python.exe -m alembic upgrade head
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -33,6 +34,7 @@ cd backend
 ```bash
 .venv/bin/python -m pip install -r backend/requirements.txt
 cd backend
+../.venv/bin/python -m alembic upgrade head
 ../.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -48,9 +50,20 @@ npm run dev
 
 افتح [واجهة الجاهزية المحلية](http://127.0.0.1:5173/)، وصفحة [Swagger](http://127.0.0.1:8000/docs) لعرض عقد API. عند تعذّر الوصول إلى القاعدة تُظهر الواجهة حالة الخدمة وزر إعادة التحقق.
 
+### تجربة الحسابات والمشاريع في Swagger
+
+1. أنشئ حسابًا عاديًا عبر `POST /api/v1/auth/register` باسم من ثلاثة أحرف على الأقل وكلمة مرور من 12 حرفًا على الأقل.
+2. ادخل عبر `POST /api/v1/auth/login`. من زر **Authorize** في Swagger، ألصق قيمة `access_token` وحدها. يستخدم Swagger ترويسة Bearer تلقائيًا.
+3. أنشئ مسودة بإرسال `{"name":"مشروع تجريبي"}` إلى `POST /api/v1/projects`. تعرض `GET /api/v1/projects` مسودات صاحب الجلسة.
+4. استخدم `POST /api/v1/auth/logout` لإنهاء الجلسة من الخادم، ثم امسحها من نافذة **Authorize**.
+
+لإنشاء حساب أدمن، ينفذ مسؤول البيئة من `backend` الأمر `../.venv/bin/python -m app.auth.bootstrap_admin project.admin` على Linux/macOS أو `..\.venv\Scripts\python.exe -m app.auth.bootstrap_admin project.admin` في PowerShell. يطلب الأمر كلمة المرور مرتين دون عرضها. تعمل مسارات الإدارة بعد الدخول بهذا الحساب.
+
+يضبط `AUTH_SESSION_MINUTES` العمر الافتراضي للجلسة (480 دقيقة)، ويضبط `AUTH_ATTEMPTS_PER_MINUTE` حد التسجيل والدخول الإجمالي لكل عنوان في عملية خادم واحدة (10 محاولات). الإعدادات الحالية للتطوير المحلي على loopback.
+
 ## الاختبارات
 
-ابدأ بتشغيل PostgreSQL كما سبق. شغّل اختبارات API من داخل `backend` باستخدام `../.venv/bin/python -m pytest -q` على Linux وmacOS أو `..\.venv\Scripts\python.exe -m pytest -q` على Windows PowerShell.
+ابدأ بتشغيل PostgreSQL كما سبق. شغّل اختبارات API من داخل `backend` باستخدام `../.venv/bin/python -m pytest -q` على Linux وmacOS أو `..\.venv\Scripts\python.exe -m pytest -q` على Windows PowerShell. تنشئ اختبارات الحسابات قاعدة مؤقتة خاصة بها داخل PostgreSQL وتطبق الترحيلات عليها، ثم تزيل تلك القاعدة. يحتاج مستخدم الاختبار صلاحية إنشاء قاعدة بيانات.
 
 بعد تشغيل الخادم والواجهة، نفّذ من داخل `frontend`.
 

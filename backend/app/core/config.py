@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     postgres_user: str = "architecture"
     postgres_password: SecretStr = Field(min_length=1)
     postgres_db: str = "architecture"
+    auth_session_minutes: int = Field(default=480, ge=1, le=1440)
+    auth_attempts_per_minute: int = Field(default=10, ge=1, le=100)
 
     @property
     def database_url(self) -> URL:

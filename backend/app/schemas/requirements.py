@@ -18,6 +18,7 @@ LengthM = Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=3)]
 AreaM2 = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=3)]
 RoomCount = Annotated[int, Field(strict=True, ge=1, le=100)]
 Floor = Annotated[int, Field(strict=True, ge=0, le=2)]
+Facade = Literal["north", "south", "east", "west"]
 
 
 def check_room_type(room_type: str) -> str:
@@ -45,7 +46,7 @@ class SiteRequirements(BaseModel):
 
     width: LengthM = Field(description="Width in metres")
     depth: LengthM = Field(description="Depth in metres")
-    main_facade: Literal["north", "south", "east", "west"] | None = None
+    main_facade: Facade | None = None
 
     @computed_field
     @property

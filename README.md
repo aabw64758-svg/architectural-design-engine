@@ -4,7 +4,7 @@ AI-Based Generative Architectural Design Engine
 
 مشروع تخرج لتوليد مخططات معمارية أولية من بيانات الأرض ومتطلبات المستخدم، وفحصها وتقييمها ومقارنتها وتصدير تقارير عنها. الاعتماد النهائي من مسؤولية المهندس المختص.
 
-تعرض واجهة React العربية جاهزية FastAPI واتصاله بقاعدة PostgreSQL. تضيف Phase 2 واجهات API للحسابات والجلسات وإدارة المستخدمين وحفظ المتطلبات السكنية. يدعم الإدخال فيلا أو منزلًا مستقلًا على أرض مستطيلة أو مربعة من طابق إلى ثلاثة.
+تعرض واجهة React العربية جاهزية FastAPI واتصاله بقاعدة PostgreSQL. تضيف Phase 2 واجهات API للحسابات والجلسات وإدارة المستخدمين وحفظ المتطلبات السكنية. يدعم الإدخال فيلا أو منزلًا مستقلًا على أرض مستطيلة أو مربعة من طابق إلى ثلاثة. يوفّر Phase 3 محركًا هندسيًا مستقلًا ينتج بدائل بصيغة JSON.
 
 ## التشغيل المحلي
 
@@ -60,6 +60,16 @@ npm run dev
 لإنشاء حساب أدمن، ينفذ مسؤول البيئة من `backend` الأمر `../.venv/bin/python -m app.auth.bootstrap_admin project.admin` على Linux/macOS أو `..\.venv\Scripts\python.exe -m app.auth.bootstrap_admin project.admin` في PowerShell. يطلب الأمر كلمة المرور مرتين دون عرضها. تعمل مسارات الإدارة بعد الدخول بهذا الحساب.
 
 يضبط `AUTH_SESSION_MINUTES` العمر الافتراضي للجلسة (480 دقيقة)، ويضبط `AUTH_ATTEMPTS_PER_MINUTE` حد التسجيل والدخول الإجمالي لكل عنوان في عملية خادم واحدة (10 محاولات). الإعدادات الحالية للتطوير المحلي على loopback.
+
+## تجربة محرك التوليد
+
+بعد تثبيت حزم Python، شغّل الأمر من مجلد `backend`. يستخدم المثال فيلا من 3 طوابق ويطلب 5 بدائل باستخدام البذرة 187.
+
+```bash
+../.venv/bin/python -m app.engine tests/fixtures/residential_villa.json --seed 187 --count 5 > alternatives.json
+```
+
+على Windows PowerShell استخدم `..\.venv\Scripts\python.exe -X utf8 -m app.engine tests/fixtures/residential_villa.json --seed 187 --count 5`. يمكن تشغيل هذا المثال دون تشغيل الخادم أو قاعدة البيانات. يسجّل الناتج البذرة والإعدادات وعدد المحاولات والبدائل الفعلية وأي سبب للقصور. [تصميم محرك الهندسة](docs/ENGINE_DESIGN.md)
 
 ## الاختبارات
 

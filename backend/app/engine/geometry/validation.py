@@ -2,6 +2,7 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from itertools import pairwise
 
+from app.engine.geometry.access import shortest_distances
 from app.engine.geometry.models import BuildingPlan, FloorPlan
 from app.engine.geometry.overlap import has_overlapping_spaces
 from app.schemas.requirements import ProjectRequirements
@@ -177,13 +178,7 @@ def validate_plan(plan: BuildingPlan, requirements: ProjectRequirements) -> tupl
 
     if len(entries) != 1:
         issues.add("invalid_entry_count")
-    reachable = set(entries)
-    stack = entries.copy()
-    while stack:
-        for neighbour in graph[stack.pop()] - reachable:
-            reachable.add(neighbour)
-            stack.append(neighbour)
-    if destinations - reachable:
+    if destinations - shortest_distances(graph, entries).keys():
         issues.add("unreachable_space")
 
     return tuple(sorted(issues))

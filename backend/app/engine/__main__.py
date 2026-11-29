@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.engine import GenerationSettings, generate_layouts
+from app.engine.evaluation.batch import AssessmentConfig, assess_generation
 from app.schemas.requirements import ProjectRequirements
 
 
@@ -13,15 +14,21 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--count", type=int, default=5, help="Number of distinct layouts to request")
     parser.add_argument("--attempts", type=int, default=120, help="Search limit")
+    parser.add_argument("--assessment", type=Path, help="Optional evaluation and rules JSON")
     args = parser.parse_args()
     try:
         requirements = ProjectRequirements.model_validate_json(args.requirements.read_bytes())
         settings = GenerationSettings(seed=args.seed, requested=args.count, max_attempts=args.attempts)
+        config = (
+            AssessmentConfig.model_validate_json(args.assessment.read_bytes())
+            if args.assessment is not None else None
+        )
     except (OSError, ValidationError) as error:
         parser.error(str(error))
 
     result = generate_layouts(requirements, settings)
-    print(result.model_dump_json(indent=2, exclude_computed_fields=True))
+    output = result if config is None else assess_generation(result, requirements, config)
+    print(output.model_dump_json(indent=2, exclude_computed_fields=config is None))
     return 0 if result.alternatives else 1
 
 

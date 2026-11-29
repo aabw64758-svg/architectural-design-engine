@@ -19,6 +19,7 @@ AreaM2 = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=3)]
 RoomCount = Annotated[int, Field(strict=True, ge=1, le=100)]
 Floor = Annotated[int, Field(strict=True, ge=0, le=2)]
 Facade = Literal["north", "south", "east", "west"]
+BuildingType = Literal["villa", "detached_house"]
 
 
 def check_room_type(room_type: str) -> str:
@@ -96,7 +97,7 @@ class ProjectRequirements(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     site: SiteRequirements
-    building_type: Literal["villa", "detached_house"]
+    building_type: BuildingType
     floor_count: int = Field(strict=True, ge=1, le=3)
     rooms: list[RoomRequirement] = Field(min_length=1, max_length=100)
     budget: Budget

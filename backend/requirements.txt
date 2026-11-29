@@ -46,6 +46,8 @@ mako==1.4.3
     # via alembic
 markupsafe==3.0.4
     # via mako
+numpy==2.3.5
+    # via -r backend/requirements.in
 packaging==26.4
     # via pytest
 pluggy==1.7.0

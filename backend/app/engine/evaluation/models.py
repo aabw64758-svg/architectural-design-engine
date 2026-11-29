@@ -61,8 +61,17 @@ class Coverage(PolicyModel):
     fraction: Decimal | None
 
 
+class BudgetOutcome(PolicyModel):
+    target: Decimal
+    currency: Currency
+    overrun_amount: Decimal
+    overrun_percent: Decimal
+    penalty: Decimal
+    penalized_cost_ratio: Decimal
+
+
 class Evaluation(PolicyModel):
-    formula_version: Literal["1.0"] = "1.0"
+    formula_version: Literal["1.0", "1.1"] = "1.1"
     space_utilization: Metric
     estimated_cost: Metric
     natural_lighting: Metric
@@ -70,6 +79,7 @@ class Evaluation(PolicyModel):
     privacy: Metric
     constraint_satisfaction: Metric
     cost_to_budget: Decimal | None
+    budget: BudgetOutcome | None = None
     opposite_opening_rooms: tuple[str, ...] | None
     constraint_coverage: Coverage
     assessment: ConstraintReport

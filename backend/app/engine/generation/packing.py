@@ -1,6 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, ROUND_DOWN
-from random import Random
 
 from app.engine.geometry.models import Rect, Space
 from app.schemas.requirements import RoomRequirement
@@ -41,14 +41,16 @@ class Bank:
         )
 
 
-def allocate_rooms(rooms: list[RoomToken], banks: list[Bank], random: Random) -> bool:
-    ordered = sorted(
-        rooms,
-        key=lambda room: (
-            room.spec.floor is None,
-            -(room.spec.min_area_m2 * Decimal(random.randrange(90, 111))),
-        ),
-    )
+RoomPlacement = tuple[RoomToken, Decimal]
+BankChoice = tuple[Bank, Decimal]
+
+
+def allocate_rooms(
+    rooms: list[RoomToken], banks: list[Bank],
+    priority: Callable[[RoomToken], Decimal],
+    choose_bank: Callable[[RoomToken, list[BankChoice]], BankChoice],
+) -> bool:
+    ordered = sorted(rooms, key=lambda room: (room.spec.floor is None, priority(room)))
     for room in ordered:
         choices = []
         for bank in banks:
@@ -60,14 +62,16 @@ def allocate_rooms(rooms: list[RoomToken], banks: list[Bank], random: Random) ->
         if not choices:
             return False
 
-        bank, length = random.choice(choices)
+        bank, length = choose_bank(room, choices)
         bank.rooms.append((room, length))
         bank.used_depth += length
 
     return True
 
 
-def materialize_bank(bank: Bank, stair_width: Decimal, random: Random) -> list[Space]:
+def materialize_bank(
+    bank: Bank, stair_width: Decimal, arrange: Callable[[list[RoomPlacement]], None],
+) -> list[Space]:
     rect = bank.bounds
     spaces: list[Space] = []
     prefix = f"L{bank.level}"
@@ -88,7 +92,7 @@ def materialize_bank(bank: Bank, stair_width: Decimal, random: Random) -> list[S
             ))
         y += bank.reserved_depth
 
-    random.shuffle(bank.rooms)
+    arrange(bank.rooms)
     available = bank.free_depth
     for room, minimum in bank.rooms:
         target = bank.depth_for(room.spec.target_area_m2)

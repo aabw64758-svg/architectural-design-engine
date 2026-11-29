@@ -7,8 +7,11 @@ from fastapi import HTTPException, Request
 class AuthRateLimiter:
     """Limit account creation and login per client address in one API process."""
 
-    def __init__(self, maximum: int) -> None:
+    def __init__(
+        self, maximum: int, *, message: str = "تجاوزت حد محاولات المصادقة. أعد المحاولة لاحقًا.",
+    ) -> None:
         self.maximum = maximum
+        self.message = message
         self.lock = Lock()
         self.window = -1
         self.attempts: dict[str, int] = {}
@@ -24,7 +27,7 @@ class AuthRateLimiter:
             if count >= self.maximum or (count == 0 and len(self.attempts) >= 4096):
                 raise HTTPException(
                     status_code=429,
-                    detail="تجاوزت حد محاولات المصادقة. أعد المحاولة لاحقًا.",
+                    detail=self.message,
                     headers={"Retry-After": str(60 - offset)},
                 )
             self.attempts[address] = count + 1

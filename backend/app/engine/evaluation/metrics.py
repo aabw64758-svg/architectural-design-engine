@@ -6,7 +6,7 @@ import numpy as np
 
 from app.engine.constraints.checks import assess_constraints
 from app.engine.constraints.models import CheckStatus, ConstraintReport, RuleDefinition, RuleMeasurements, Severity
-from app.engine.evaluation.models import Coverage, Evaluation, EvaluationInputs, Metric, RatioTargets
+from app.engine.evaluation.models import BudgetOutcome, Coverage, Evaluation, EvaluationInputs, Metric, RatioTargets
 from app.engine.geometry.access import distances_from_entrance
 from app.engine.geometry.models import BuildingPlan, Space
 from app.schemas.requirements import ProjectRequirements, room_key
@@ -138,9 +138,24 @@ def room_ratios(rooms: list[Space], areas: dict[str, Decimal] | None) -> dict[st
     return {room.id: areas.get(room.id, Decimal(0)) / room.bounds.area_m2 for room in rooms}
 
 
+def budget_outcome(
+    estimated_cost: Decimal, requirements: ProjectRequirements, penalty_factor: Decimal,
+) -> BudgetOutcome:
+    target = requirements.budget.amount
+    overrun = max(Decimal(0), estimated_cost - target)
+    fraction = overrun / target
+    penalty = penalty_factor * fraction**2
+    return BudgetOutcome(
+        target=target, currency=requirements.budget.currency,
+        overrun_amount=overrun, overrun_percent=100 * fraction,
+        penalty=penalty, penalized_cost_ratio=estimated_cost / target + penalty,
+    )
+
+
 def evaluate_plan(
     plan: BuildingPlan, requirements: ProjectRequirements, inputs: EvaluationInputs,
     rules: Sequence[RuleDefinition] = (), *, budget_severity: Severity | None = None,
+    budget_penalty_factor: Decimal = Decimal(0),
 ) -> Evaluation:
     built_area = sum((floor.boundary.area_m2 for floor in plan.floors), start=Decimal(0))
     cost, budget_ratio = estimate_cost(built_area, requirements, inputs)
@@ -164,7 +179,15 @@ def evaluate_plan(
     )
     geometry_valid = assessment.checks[0].status == CheckStatus.PASSED and built_area > 0
     constraints, coverage = constraint_metric(assessment)
+    budget = None
     if geometry_valid:
+        if cost.value is not None:
+            budget = budget_outcome(cost.value, requirements, budget_penalty_factor)
+            if budget.penalty:
+                cost = cost.model_copy(update={
+                    "score": 1 / (1 + budget.penalized_cost_ratio),
+                    "note": f"{cost.note} أضيفت عقوبة تجاوز الميزانية إلى الدرجة.",
+                })
         ratio = sum(room.bounds.area_m2 for room in rooms) / built_area
         space = Metric(value=ratio, unit="ratio", score=ratio, note="مساحات الغرف ÷ مساحات الطوابق.")
         lighting, ventilation, opposed = opening_metrics(rooms, glazed, operable, exterior, inputs)
@@ -178,6 +201,6 @@ def evaluate_plan(
     return Evaluation(
         space_utilization=space, estimated_cost=cost, natural_lighting=lighting,
         ventilation=ventilation, privacy=privacy, constraint_satisfaction=constraints,
-        cost_to_budget=budget_ratio, opposite_opening_rooms=opposed, constraint_coverage=coverage,
+        cost_to_budget=budget_ratio, budget=budget, opposite_opening_rooms=opposed, constraint_coverage=coverage,
         assessment=assessment,
     )

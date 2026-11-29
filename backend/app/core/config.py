@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     postgres_db: str = "architecture"
     auth_session_minutes: int = Field(default=480, ge=1, le=1440)
     auth_attempts_per_minute: int = Field(default=10, ge=1, le=100)
+    generation_workers: int = Field(default=1, ge=1, le=4)
+    generation_attempts_per_minute: int = Field(default=5, ge=1, le=30)
 
     @property
     def database_url(self) -> URL:

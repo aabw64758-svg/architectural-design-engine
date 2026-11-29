@@ -1,0 +1,135 @@
+:root {
+  font-family: "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+  color: #102e31;
+  background: #eef3f1;
+  font-synthesis: none;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 18rem;
+  min-height: 100vh;
+  background-image:
+    linear-gradient(#1e595114 1px, transparent 1px),
+    linear-gradient(90deg, #1e595114 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.workspace {
+  width: min(100% - 2rem, 46rem);
+  margin-inline: auto;
+  padding-block: clamp(2.5rem, 11vw, 7rem);
+}
+
+.masthead {
+  padding: clamp(1.4rem, 5vw, 2.7rem);
+  background: #123938;
+  color: #f4faf6;
+  border-radius: 1.25rem 1.25rem 0 0;
+  border-block-end: 4px solid #8cc4a1;
+}
+
+h1, h2, p, dd {
+  margin: 0;
+}
+
+h1 {
+  max-width: 19em;
+  font-size: clamp(1.5rem, 5.2vw, 2.35rem);
+  line-height: 1.5;
+}
+
+h2 {
+  font-size: clamp(1.1rem, 3.5vw, 1.45rem);
+}
+
+p {
+  margin-block-start: 0.35rem;
+  color: #42605d;
+  line-height: 1.7;
+}
+
+.health-panel {
+  --indicator: #a16816;
+  background: #fff;
+  padding: clamp(1.2rem, 5vw, 2.7rem);
+  border: 1px solid #cfdfd8;
+  border-block-start: 0;
+  border-radius: 0 0 1.25rem 1.25rem;
+  box-shadow: 0 20px 48px #12393814;
+}
+
+.health-panel[data-health="ready"] {
+  --indicator: #28784e;
+}
+
+.health-panel[data-health="database-unavailable"],
+.health-panel[data-health="api-unavailable"] {
+  --indicator: #b0402c;
+}
+
+.summary {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.status-dot {
+  margin-block-start: 0.5rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--indicator);
+}
+
+.service-list {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin-block: 1.6rem;
+}
+
+.service-list > div {
+  padding: 0.9rem 1rem;
+  background: #f4f8f6;
+  border: 1px solid #dce8e1;
+  border-radius: 0.65rem;
+  line-height: 1.65;
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  color: #42605d;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  background: #195447;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  color: #244945;
+  background: #d9e7e2;
+  cursor: wait;
+}
+
+button:focus-visible {
+  outline: 3px solid #2c7259;
+  outline-offset: 4px;
+}

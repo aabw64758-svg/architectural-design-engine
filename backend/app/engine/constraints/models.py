@@ -17,6 +17,7 @@ Category = Literal["geometry", "user", "yemeni_legal", "experimental"]
 Severity = Literal["hard", "soft"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+RuleId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")]
 PositiveAmount = Annotated[Decimal, Field(gt=0, max_digits=24, decimal_places=6)]
 PositiveRatio = Annotated[Decimal, Field(gt=0, le=1)]
 
@@ -114,7 +115,7 @@ Parameters = Annotated[
 
 
 class RuleDefinition(PolicyModel):
-    id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")]
+    id: RuleId
     name: Text
     description: Text
     category: Category

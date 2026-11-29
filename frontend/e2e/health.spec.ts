@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("reports live API and PostgreSQL readiness in Arabic", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/health");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("status")).toContainText("بيئة التطوير جاهزة");
 

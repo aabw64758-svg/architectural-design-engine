@@ -8,11 +8,13 @@ from sqlalchemy.exc import IntegrityError
 from app.api.errors import DATA_RESPONSES
 from app.api.projects import owned_project
 from app.auth.dependencies import SignedIn
+from app.engine.constraints.checks import validate_rule_catalog
 from app.engine.constraints.models import ConstraintReport
 from app.engine.evaluation.models import Evaluation
 from app.database.session import Database
+from app.repositories import catalog
 from app.repositories.generation import (
-    add_run, detail, find_owned_alternative, find_run, find_run_by_request, list_alternatives, list_runs,
+    add_run, detail, find_owned_alternative, find_run, find_run_by_request, link_catalog_checks, list_alternatives, list_runs,
 )
 from app.schemas.errors import ErrorResponse
 from app.schemas.generation import AlternativeDetail, GenerationDetail, GenerationRequest, GenerationSummary
@@ -39,6 +41,7 @@ def generate(
     if project.version != data.expected_version or project.requirements is None:
         raise HTTPException(status_code=409, detail="أعد تحميل المشروع وتأكد من حفظ متطلباته قبل التوليد.")
 
+    project_name = project.name
     requirements_snapshot = project.requirements
     requirements = ProjectRequirements.model_validate(requirements_snapshot)
     rate = data.assessment.evaluation.cost_rate
@@ -53,6 +56,17 @@ def generate(
         data = data.model_copy(update={
             "optimization": data.optimization.model_copy(update={"max_seconds": 40.0}),
         })
+    managed = tuple(catalog.definition(row) for row in catalog.latest_versions(db, only_active=True))
+    rules = (*data.assessment.rules, *managed)
+    try:
+        validate_rule_catalog(rules)
+    except ValueError:
+        raise RequestValidationError([{
+            "loc": ("body", "assessment", "rules"),
+            "type": "requirements_catalog_rule_conflict",
+            "msg": "تتعارض معرفات قيود الطلب مع قاعدة قيود نشطة.",
+        }]) from None
+    data = data.model_copy(update={"assessment": data.assessment.model_copy(update={"rules": rules})})
     key = request_key(data)
     owner_id = identity.user.id
     cached = find_run_by_request(db, project_id, data.expected_version, key)
@@ -66,9 +80,10 @@ def generate(
         str(owner_id), requirements, data.geometry, data.assessment, data.optimization,
     )
     owned_project(db, identity, project_id)
-    run = add_run(db, project_id, data.expected_version, key, requirements_snapshot, result)
+    run = add_run(db, project_id, data.expected_version, key, requirements_snapshot, result, project_name)
     try:
         db.flush()
+        link_catalog_checks(db, run, result, {(rule.id, rule.version) for rule in managed})
         output = detail(run)
         db.commit()
     except IntegrityError as error:

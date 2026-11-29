@@ -45,6 +45,9 @@ export type Evaluation = Record<MetricName, Metric> & {
   constraint_coverage: { fraction: string | null };
 };
 export type Alternative = { alternative_id: string; plan: Plan; evaluation: Evaluation };
+export type RankingEntry = {
+  alternative_id: string; position: number; score: string; contributions: Partial<Record<MetricName, string>>;
+};
 export type Run = RunSummary & {
   requirements: Requirements;
   alternative_ids: Record<string, string>;
@@ -57,7 +60,7 @@ export type Run = RunSummary & {
     hard_rejections: number;
     geometry_settings: { seed: number; requested: number };
     settings: { budget_mode: "soft" | "hard"; budget_penalty_factor: string };
-    ranking: { ranked: { alternative_id: string; position: number }[] } | null;
+    ranking: { ranked: RankingEntry[] } | null;
   };
 };
 export type Report = {

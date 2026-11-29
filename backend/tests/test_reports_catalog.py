@@ -76,6 +76,11 @@ def test_pdf_uses_saved_snapshot_and_requires_ownership(api):
     assert "Changed after generation" not in all_text
     assert "YER" in all_text
     assert any(ord(letter) in range(0x600, 0x700) for letter in all_text)
+    expected_notice = (
+        "هذا المخطط ناتج عن نظام توليد معماري ذكي، ويُعد تصورًا أوليًا لأغراض الدراسة والمقارنة، "
+        "ولا يمثل اعتمادًا هندسيًا نهائيًا أو مخططًا صالحًا للتنفيذ قبل مراجعته واعتماده من المهندس المختص"
+    )
+    assert expected_notice in " ".join(reader.pages[0].extract_text().split())
     assert not reader.pages[0].get("/Annots")
 
 

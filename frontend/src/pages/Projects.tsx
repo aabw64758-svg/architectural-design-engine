@@ -172,11 +172,15 @@ function Generate({ request, project, dirty }: { request: RequestApi; project: P
     const startedOn = window.location.hash;
     const form = new FormData(event.currentTarget);
     const optional = (key: string) => text(form, key) || undefined;
+    const priority = text(form, "rankingPriority");
     try {
       const run = await request<Run>(`/projects/${project.id}/generate`, { method: "POST", body: {
         expected_version: project.version,
         geometry: { seed: Number(form.get("seed")), requested: Number(form.get("requested")) },
-        assessment: { evaluation: {
+        assessment: { ranking: { weights: {
+          space_utilization: priority === "space" ? 2 : 1,
+          estimated_cost: priority === "cost" ? 2 : 1,
+        } }, evaluation: {
           cost_rate: { amount_per_m2: text(form, "rate"), currency, source: text(form, "source") },
           glazing_height_m: optional("glazing"), openable_fraction: optional("openable"),
           lighting_targets: { default: optional("lightTarget") },
@@ -199,6 +203,11 @@ function Generate({ request, project, dirty }: { request: RequestApi; project: P
       <label>عدد البدائل<select name="requested" defaultValue="5">{[5, 6, 7, 8, 9, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
       <label>بذرة التوليد<input name="seed" type="number" min="0" max="9007199254740991" step="1" required defaultValue={187} /></label>
     </div>
+    <label>أولوية ترتيب العرض<select name="rankingPriority">
+      <option value="balanced">وزن متساوٍ للمساحة والتكلفة</option>
+      <option value="space">استغلال المساحة بوزن مضاعف</option>
+      <option value="cost">التكلفة بوزن مضاعف</option>
+    </select></label>
     <label>سياسة الميزانية<select name="budgetMode"><option value="soft">هدف مرن</option><option value="hard">سقف إلزامي</option></select></label>
     <details><summary>مدخلات التقييم الاختيارية</summary><div className="fields compact">
       <label>معامل عقوبة تجاوز الميزانية<input name="penalty" type="number" min="0.000001" max="100" step="any" placeholder="1" /></label>

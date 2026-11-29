@@ -45,6 +45,7 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await expect(page.getByRole("heading", { name: "توليد بدائل" })).toBeVisible();
   await page.getByLabel(/تكلفة المتر المربع/).fill("20");
   await page.getByLabel("مصدر معامل التكلفة").fill("معامل اختبار");
+  await page.getByLabel("أولوية ترتيب العرض").selectOption("cost");
   await page.getByText("مدخلات التقييم الاختيارية").click();
   await page.getByLabel("معامل عقوبة تجاوز الميزانية").fill("2");
   const response = page.waitForResponse((response) => response.url().endsWith("/generate") && response.request().method() === "POST");
@@ -53,6 +54,12 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   expect(data.result.settings.budget_penalty_factor).toBe("2");
   await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible({ timeout: 48_000 });
   const run = page.url();
+  const rankedFirst = data.result.ranking!.ranked[0];
+  const firstCard = page.getByRole("article").first();
+  await expect(firstCard.getByRole("link", { name: "عرض المخطط" }))
+    .toHaveAttribute("href", `#/alternatives/${data.alternative_ids[rankedFirst.alternative_id]}`);
+  await firstCard.getByText(/درجة ترتيب العرض/).click();
+  await expect(firstCard.getByText("نقطة من الدرجة", { exact: false })).toHaveCount(2);
   await expect(page.getByText("تجاوز الميزانية", { exact: true }).first()).toBeVisible();
   await page.getByRole("checkbox", { name: "اختيار البديل 1 للمقارنة" }).check();
   await page.getByRole("checkbox", { name: "اختيار البديل 2 للمقارنة" }).check();
@@ -81,7 +88,10 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  const [first, second] = data.result.alternatives;
+  const ranked = data.result.ranking!.ranked;
+  const [first, second] = ranked.slice(0, 2).map((entry) =>
+    data.result.alternatives.find((alternative) => alternative.alternative_id === entry.alternative_id)!,
+  );
   const estimated = Number(second.evaluation.estimated_cost.value) - Number(first.evaluation.estimated_cost.value);
   const [forward, reversed] = await page.evaluate((value) => {
     const format = new Intl.NumberFormat("ar", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
@@ -111,6 +121,10 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole("link", { name: "التقرير", exact: true }).click();
   await expect(page.getByRole("heading", { name: "ملخص البديل" })).toBeVisible();
+  await expect(page.getByText(
+    "هذا المخطط ناتج عن نظام توليد معماري ذكي، ويُعد تصورًا أوليًا لأغراض الدراسة والمقارنة، ولا يمثل اعتمادًا هندسيًا نهائيًا أو مخططًا صالحًا للتنفيذ قبل مراجعته واعتماده من المهندس المختص.",
+    { exact: true },
+  )).toBeVisible();
   await page.getByRole("button", { name: "إنشاء تقرير PDF" }).click();
   const pdfButton = page.getByRole("button", { name: "تنزيل PDF" });
   await expect(pdfButton).toBeVisible({ timeout: 15_000 });
@@ -123,6 +137,12 @@ test("a resident registers, saves requirements, generates, pans floors and compa
   await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible();
   await page.getByRole("button", { name: "تسجيل الخروج" }).click();
   await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
+  await logIn(page, username, password);
+  await page.getByRole("link", { name: /فيلا اختبار المتصفح/ }).click();
+  const savedBatch = page.getByRole("link", { name: /دفعة من/ });
+  await expect(savedBatch).toHaveAttribute("href", new URL(run).hash);
+  await savedBatch.click();
+  await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible();
 });
 
 test("the residential example generates plans and explains an infeasible budget cap", async ({ page }) => {

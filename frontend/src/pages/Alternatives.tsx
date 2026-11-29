@@ -43,6 +43,7 @@ function RunResults({ run }: { run: Run }) {
   const rows = orderedAlternatives(run);
   const { geometry_settings: { requested }, settings: { budget_mode }, issue,
     evaluations, placement_rejections, hard_rejections } = run.result;
+  const ranks = new Map(run.result.ranking?.ranked.map((entry) => [entry.alternative_id, entry]));
   const shortfall = run.alternative_count < requested;
   const compare = `${runLink(run.project_id, run.id)}/compare/${selected.join(",")}`;
   return <>
@@ -65,8 +66,18 @@ function RunResults({ run }: { run: Run }) {
     <section className="cards result-cards">
       {rows.map((alternative, index) => {
         const id = run.alternative_ids[alternative.alternative_id];
+        const rank = ranks.get(alternative.alternative_id);
         return <article className="panel stack" key={id}>
           <div className="row-title"><h2>البديل {number(index + 1)}</h2><label className="check"><input type="checkbox" checked={selected.includes(id)} aria-label={`اختيار البديل ${index + 1} للمقارنة`} onChange={(e) => setSelected(e.target.checked ? [...selected, id] : selected.filter((value) => value !== id))} />مقارنة</label></div>
+          {rank && <details>
+            <summary>درجة ترتيب العرض {number(Number(rank.score) * 100)}٪</summary>
+            <dl className="metrics">{metrics.flatMap((metric) => {
+              const contribution = rank.contributions[metric];
+              return contribution === undefined ? [] : [
+                <div key={metric}><dt>{metricLabels[metric]}</dt><dd>{number(Number(contribution) * 100)} نقطة من الدرجة</dd></div>,
+              ];
+            })}</dl>
+          </details>}
           <MetricList evaluation={alternative.evaluation} /><Budget evaluation={alternative.evaluation} />
           <a className="button secondary" href={`#/alternatives/${id}`}>عرض المخطط</a>
         </article>;

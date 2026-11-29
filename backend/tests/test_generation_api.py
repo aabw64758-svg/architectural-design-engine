@@ -3,6 +3,9 @@ from pathlib import Path
 from threading import Event
 import json
 
+import pytest
+
+from app.api import generation
 from test_accounts_projects import PROJECTS, bearer, login, register
 
 
@@ -99,3 +102,34 @@ def test_identical_request_returns_saved_attempt_even_when_no_alternatives(api):
     repeated = api.post(f"{project}/generate", headers=owner, json=payload)
     assert repeated.status_code == 200
     assert repeated.json() == failed.json()
+
+
+def test_generation_rolls_back_if_check_linking_fails(api, monkeypatch):
+    assert register(api, "rollback.owner").status_code == 201
+    owner = bearer(login(api, "rollback.owner"))
+    requirements = json.loads((FIXTURES / "residential_villa.json").read_text())
+    project = api.post(PROJECTS, headers=owner, json={"name": "اختبار التراجع", "requirements": requirements})
+    assert project.status_code == 201
+    path = f'{PROJECTS}/{project.json()["id"]}'
+    payload = {
+        "expected_version": 1,
+        "geometry": {"seed": 187, "requested": 2},
+        "assessment": json.loads((FIXTURES / "experimental_residential_assessment.json").read_text()),
+        "optimization": {"population_size": 8, "generations": 2},
+    }
+
+    def fail_after_flush(*args):
+        raise RuntimeError("Injected failure after flushing the generation")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(generation, "link_catalog_checks", fail_after_flush)
+        with pytest.raises(RuntimeError, match="Injected failure"):
+            api.post(f"{path}/generate", headers=owner, json=payload)
+
+    for resource in ("generations", "alternatives"):
+        response = api.get(f"{path}/{resource}", headers=owner)
+        assert response.status_code == 200
+        assert response.json() == []
+    retry = api.post(f"{path}/generate", headers=owner, json=payload)
+    assert retry.status_code == 201
+    assert retry.json()["alternative_count"] > 0

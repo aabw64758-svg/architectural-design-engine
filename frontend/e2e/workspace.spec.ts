@@ -1,0 +1,101 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+
+async function logIn(page: Page, username: string, password: string) {
+  await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
+  await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "دخول", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "مشاريعي" })).toBeVisible();
+}
+
+test("a resident registers, saves requirements, generates, pans floors and compares saved plans", async ({ page }) => {
+  test.setTimeout(60_000);
+  const username = `e2e.${randomUUID().slice(0, 8)}`;
+  const password = `test-${randomUUID()}`;
+  await page.goto("/#/register");
+  await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
+  await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
+  await page.getByLabel("تأكيد كلمة المرور").fill(password);
+  await page.getByRole("button", { name: "إنشاء حساب", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("تم إنشاء حسابك");
+  await page.getByRole("link", { name: "الانتقال إلى تسجيل الدخول" }).click();
+  await logIn(page, username, password);
+  await expect(page.getByRole("link", { name: "الإدارة", exact: true })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /مشروع جديد/ }).click();
+  await page.getByLabel("اسم المشروع").fill("فيلا اختبار المتصفح");
+  await page.getByLabel("عرض الأرض (م)").fill("18");
+  await page.getByLabel("عمق الأرض (م)").fill("22");
+  await page.getByLabel("عدد الطوابق").selectOption("2");
+  await page.getByLabel("الواجهة الرئيسية").selectOption("east");
+  await page.getByLabel("نوع الغرفة", { exact: true }).fill("غرفة نوم");
+  await page.getByLabel("العدد", { exact: true }).fill("4");
+  await page.getByLabel("المساحة الدنيا (م²)").fill("12");
+  await page.getByLabel("المساحة المطلوبة (م²)").fill("16");
+  await page.getByLabel("الميزانية المستهدفة").fill("1");
+  const roomFloor = page.getByRole("combobox", { name: "الطابق", exact: true });
+  await roomFloor.selectOption("2");
+  await page.getByRole("button", { name: "حفظ المتطلبات" }).click();
+  await expect(page.getByRole("alert")).toContainText("بطابق خارج عدد طوابق المبنى");
+  await roomFloor.selectOption("");
+  await page.getByRole("button", { name: "حفظ المتطلبات" }).click();
+  await expect(page.getByRole("heading", { name: "توليد بدائل" })).toBeVisible();
+  await page.getByLabel(/تكلفة المتر المربع/).fill("20");
+  await page.getByLabel("مصدر معامل التكلفة").fill("معامل اختبار");
+  await page.getByText("مدخلات التقييم الاختيارية").click();
+  await page.getByLabel("معامل عقوبة تجاوز الميزانية").fill("2");
+  const response = page.waitForResponse((response) => response.url().endsWith("/generate") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "توليد البدائل" }).click();
+  expect((await (await response).json()).result.settings.budget_penalty_factor).toBe("2");
+  await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible({ timeout: 48_000 });
+  const run = page.url();
+  await expect(page.getByText("تجاوز الميزانية", { exact: true }).first()).toBeVisible();
+  await page.getByRole("checkbox", { name: "اختيار البديل 1 للمقارنة" }).check();
+  await page.getByRole("checkbox", { name: "اختيار البديل 2 للمقارنة" }).check();
+  await page.getByRole("link", { name: /مقارنة.+بدائل/ }).click();
+  await expect(page.getByRole("heading", { name: "مقارنة البدائل" })).toBeVisible();
+  await expect(page.getByRole("table").getByRole("rowheader", { name: "التكلفة التقديرية" })).toBeVisible();
+  await page.getByRole("table").getByRole("link").first().click();
+  const diagram = page.getByRole("img", { name: "مخطط الطابق الأرضي" });
+  await expect(diagram).toBeVisible();
+  const before = await diagram.getAttribute("viewBox");
+  await page.getByRole("button", { name: "تكبير المخطط" }).click();
+  expect(await diagram.getAttribute("viewBox")).not.toBe(before);
+  await page.getByRole("combobox", { name: "الطابق", exact: true }).selectOption("1");
+  const upstairs = page.getByRole("img", { name: "مخطط الطابق الأول" });
+  await expect(upstairs).toBeVisible();
+  const originalPan = await upstairs.getAttribute("viewBox");
+  await upstairs.press("ArrowRight");
+  expect(await upstairs.getAttribute("viewBox")).not.toBe(originalPan);
+  await expect(page.getByText(/التحقق القانوني/)).toContainText("غير مُقيَّم");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("link", { name: "التقرير", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ملخص البديل" })).toBeVisible();
+  await page.goto(run);
+  await expect(page.getByRole("heading", { name: "البدائل المولّدة" })).toBeVisible();
+  await page.getByRole("button", { name: "تسجيل الخروج" }).click();
+  await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
+});
+
+test("an administrator can create, rename and deactivate a user", async ({ page }) => {
+  const admin = process.env.E2E_ADMIN_USERNAME;
+  const secret = process.env.E2E_ADMIN_PASSWORD;
+  test.skip(!admin || !secret, "Set admin credentials for an isolated test database");
+  await page.goto("/#/login");
+  await logIn(page, admin!, secret!);
+  await page.getByRole("link", { name: "الإدارة", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "إدارة الحسابات" })).toBeVisible();
+  const username = `e2e.admin.${randomUUID().slice(0, 8)}`;
+  await page.getByLabel("اسم المستخدم", { exact: true }).fill(username);
+  await page.getByLabel("كلمة المرور", { exact: true }).fill(`test-${randomUUID()}`);
+  await page.getByRole("button", { name: "إضافة مستخدم" }).click();
+  const editField = page.getByRole("textbox", { name: `اسم الحساب ${username}`, exact: true });
+  await editField.fill(`${username}.edited`);
+  await page.getByRole("listitem").filter({ has: editField }).getByRole("button", { name: "حفظ الاسم" }).click();
+  const updatedField = page.getByRole("textbox", { name: `اسم الحساب ${username}.edited`, exact: true });
+  const updated = page.getByRole("listitem").filter({ has: updatedField });
+  await updated.getByRole("button", { name: "تعطيل الحساب" }).click();
+  await expect(updated).toContainText("معطّل");
+});

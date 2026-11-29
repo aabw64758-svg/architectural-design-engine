@@ -1,99 +1,89 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ErrorNotice, Load, useResource } from "./components/common";
+import { Admin } from "./pages/Admin";
+import { AlternativePage, Alternatives, Comparison, ReportPage } from "./pages/Alternatives";
+import { Auth } from "./pages/Auth";
+import { Health } from "./pages/Health";
+import { ProjectEditor, ProjectPage, Projects } from "./pages/Projects";
+import { api, ApiError, message, type Account, type RequestApi } from "./services/api";
 
-import { checkHealth, type ServiceHealth } from "./health";
-
-type HealthState = ServiceHealth | "checking" | "api-unavailable";
-
-const healthStates = {
-  checking: {
-    heading: "جارٍ التحقق من الخدمات",
-    detail: "نتحقق من اتصال الواجهة بالخادم وقاعدة البيانات.",
-    api: "جارٍ التحقق",
-    database: "جارٍ التحقق",
-  },
-  ready: {
-    heading: "بيئة التطوير جاهزة",
-    detail: "استجابت واجهة API ونجح الاتصال بقاعدة البيانات.",
-    api: "متصلة",
-    database: "متصلة",
-  },
-  "database-unavailable": {
-    heading: "تعذّر الاتصال بقاعدة البيانات",
-    detail: "استجاب الخادم. تحقق من تشغيل PostgreSQL ثم أعد المحاولة.",
-    api: "متصلة",
-    database: "غير متصلة",
-  },
-  "api-unavailable": {
-    heading: "تعذّر الوصول إلى الخادم",
-    detail: "تحقق من تشغيل FastAPI ثم أعد المحاولة.",
-    api: "غير متصلة",
-    database: "لم يُفحص الاتصال",
-  },
-} satisfies Record<HealthState, Record<"heading" | "detail" | "api" | "database", string>>;
+const sessionKey = "ade.session";
+const currentPath = () => window.location.hash.replace(/^#\/?/, "");
+const uuid = (value: string | undefined): value is string => typeof value === "string" && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value);
 
 export function App() {
-  const [health, setHealth] = useState<HealthState>("checking");
-  const [attempt, setAttempt] = useState(0);
-
+  const [path, setPath] = useState(currentPath);
+  const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey));
   useEffect(() => {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      setHealth("api-unavailable");
-      controller.abort();
-    }, 6000);
+    const navigate = () => { setPath(currentPath()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
 
-    void checkHealth(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setHealth(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setHealth("api-unavailable");
-      })
-      .finally(() => window.clearTimeout(timeout));
+  const updateToken = useCallback((value: string | null) => {
+    if (value === null) sessionStorage.removeItem(sessionKey);
+    else sessionStorage.setItem(sessionKey, value);
+    setToken(value);
+  }, []);
+  const request = useCallback<RequestApi>(async (url, options) => {
+    try { return await api(url, { ...options, token: token ?? undefined }); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 401 && sessionStorage.getItem(sessionKey) === token) updateToken(null);
+      throw error;
+    }
+  }, [token, updateToken]);
 
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeout);
-    };
-  }, [attempt]);
+  if (path === "health") return <Health />;
+  if (!token) return <Auth key={path === "register" ? "register" : "login"} register={path === "register"} onLogin={(accessToken) => {
+    updateToken(accessToken);
+    if (path === "login" || path === "register") window.location.hash = "#/";
+  }} />;
+  return <Workspace key={token} request={request} path={path} signOut={() => { updateToken(null); window.location.hash = "#/login"; }} />;
+}
 
-  const state = healthStates[health];
-
-  return (
-    <main className="workspace">
-      <header className="masthead">
-        <h1>محرك التوليد والتصميم المعماري الذكي</h1>
-      </header>
-
-      <section className="health-panel" aria-label="جاهزية بيئة التطوير" data-health={health}>
-        <div className="summary" role="status">
-          <span className="status-dot" aria-hidden="true" />
-          <div>
-            <h2>{state.heading}</h2>
-            <p>{state.detail}</p>
-          </div>
-        </div>
-        <dl className="service-list" aria-label="حالة الخدمات">
-          <div>
-            <dt>واجهة <bdi>FastAPI</bdi></dt>
-            <dd>{state.api}</dd>
-          </div>
-          <div>
-            <dt>قاعدة بيانات <bdi>PostgreSQL</bdi></dt>
-            <dd>{state.database}</dd>
-          </div>
-        </dl>
-        <button
-          type="button"
-          disabled={health === "checking"}
-          onClick={() => {
-            setHealth("checking");
-            setAttempt((previous) => previous + 1);
-          }}
-        >
-          إعادة التحقق
-        </button>
-      </section>
+function Workspace({ request, path, signOut }: { request: RequestApi; path: string; signOut: () => void }) {
+  const query = useResource<Account>(request, "/auth/me");
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState("");
+  async function logout() {
+    setLeaving(true); setError("");
+    try { await request("/auth/logout", { method: "POST" }); signOut(); }
+    catch (failure) { setError(message(failure)); }
+    finally { setLeaving(false); }
+  }
+  return <>
+    <header className="topbar">
+      <a className="app-logo" href="#/"><span className="brand-mark" aria-hidden="true">⌑</span>محرك التصميم المعماري</a>
+      <nav aria-label="التنقل الرئيسي" className="actions">
+        <a href="#/" aria-current={path === "" ? "page" : undefined}>مشاريعي</a>
+        {query.resource.state === "ready" && query.resource.data.role === "ADMIN" && <a href="#/admin">الإدارة</a>}
+        {query.resource.state === "ready" && <span className="account-name">{query.resource.data.username}</span>}
+        <button className="nav-button" disabled={leaving} onClick={() => void logout()}>تسجيل الخروج</button>
+      </nav>
+    </header>
+    <main className="app-page" id="content" key={path}>
+      <ErrorNotice error={error} />
+      <Load {...query}>{(account) => <Screen request={request} path={path} account={account} />}</Load>
     </main>
-  );
+  </>;
+}
+
+function Screen({ request, path, account }: { request: RequestApi; path: string; account: Account }) {
+  const [section, id, action, runId, comparison, selected, extra] = path.split("/");
+  if (path === "" || path === "login" || path === "register") return <Projects request={request} />;
+  if (path === "new") return <ProjectEditor request={request} />;
+  if (path === "admin" && account.role === "ADMIN") return <Admin request={request} />;
+  if (section === "projects" && uuid(id)) {
+    if (!action) return <ProjectPage request={request} id={id} />;
+    if (action === "runs" && uuid(runId)) {
+      if (!comparison) return <Alternatives request={request} project={id} runId={runId} />;
+      if (comparison === "compare" && !extra && selected) {
+        const ids = selected.split(",").filter(uuid);
+        return <Comparison request={request} project={id} runId={runId} ids={ids} />;
+      }
+    }
+  }
+  if (section === "alternatives" && uuid(id) && !action) return <AlternativePage request={request} id={id} />;
+  if (section === "reports" && uuid(id) && !action) return <ReportPage request={request} id={id} />;
+  return <div className="panel"><h1>الصفحة غير متاحة</h1><a href="#/">العودة إلى المشاريع</a></div>;
 }

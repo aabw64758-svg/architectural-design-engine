@@ -1,0 +1,48 @@
+{
+  "evaluation": {
+    "cost_rate": {"amount_per_m2": "95000", "currency": "YER", "source": "معامل اصطناعي لتجربة البرمجية"},
+    "glazing_height_m": "1.4",
+    "openable_fraction": "0.5",
+    "floor_heights_m": ["3", "3", "3"],
+    "lighting_targets": {"default": "0.1"},
+    "ventilation_targets": {"default": "0.05"},
+    "private_room_types": ["غرفة نوم", "حمام"],
+    "privacy_reference_hops": 6
+  },
+  "rules": [
+    {
+      "id": "demo.setback.south", "name": "ارتداد تجريبي", "description": "حد اختباري يقاس من الحافة الجنوبية.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "min_setback", "side": "south", "distance_m": "0.4"}
+    },
+    {
+      "id": "demo.coverage", "name": "تغطية الأرض", "description": "نسبة قصوى تجريبية لبصمة الأرضي.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "max_footprint_ratio", "ratio": "0.8"}
+    },
+    {
+      "id": "demo.total_area", "name": "نسبة المساحات الكلية", "description": "حد تجريبي لنسبة مساحات الطوابق إلى الأرض.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "max_floor_area_ratio", "ratio": "2.4"}
+    },
+    {
+      "id": "demo.height", "name": "ارتفاع تجريبي", "description": "حد اختباري لمجموع ارتفاعات الطوابق.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "max_height", "height_m": "9"}
+    },
+    {
+      "id": "demo.glazing", "name": "فتحات الإضاءة", "description": "حد تجريبي لنسبة الزجاج في غرف النوم.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "min_glazing_ratio", "room_type": "غرفة نوم", "ratio": "0.08"}
+    },
+    {
+      "id": "demo.openable", "name": "فتحات التهوية", "description": "حد تجريبي للفتحات القابلة للفتح في غرف النوم.",
+      "category": "experimental", "severity": "soft",
+      "params": {"kind": "min_openable_ratio", "room_type": "غرفة نوم", "ratio": "0.04"}
+    }
+  ],
+  "budget_severity": "soft",
+  "ranking": {
+    "weights": {"space_utilization": 2, "estimated_cost": 2, "natural_lighting": 1, "ventilation": 1, "privacy": 1, "constraint_satisfaction": 1}
+  }
+}
